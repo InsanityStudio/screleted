@@ -118,11 +118,8 @@
     .card.user img { width: 60px; height: 60px; }
     .card.user .name { font-size: 13px; }
     /* ---- Full "View all" pages (modelled on scratch.mit.edu list pages) ---- */
-    #full-head { display: flex; align-items: center; gap: 14px; height: auto; padding: 16px 20px; }
-    #full-avatar { width: 55px; height: 55px; display: block; background: #f2f2f2; }
-    #full-title { margin: 0; font-size: 26px; font-weight: 700; color: #575e75; line-height: 1.2; }
-    #full-title a { color: #4c97ff; font-weight: 600; text-decoration: none; }
-    #full-back { margin-left: auto; color: #4c97ff; cursor: pointer; font-size: 14px; }
+    /* Owner names on "View all" pages are ordinary links, as on scratch.mit.edu */
+    #content #full-view a.pname, #content #full-view a.pname:link, #content #full-view a.pname:visited { color: #4c97ff; }
     #full-view .media-grid .msg { list-style: none; padding: 12px 0; color: #575e75; font-style: italic; }
     .acct { font-size: 14px; line-height: 1.8; color: #575e75; padding-top: 4px; }
     .acct .ok  { color: #3a9d4a; font-weight: bold; text-decoration: none; }
@@ -290,10 +287,11 @@
       <!-- Full "View all" page for one section -->
       <div id="full-view" style="display: none;">
         <div class="box">
-          <div class="box-head" id="full-head">
-            <img id="full-avatar" alt="">
-            <h2 id="full-title"><a href="#" id="full-user" data-user=""></a> &raquo; <span id="full-section"></span></h2>
-            <a id="full-back">&larr; Back to profile</a>
+          <div class="box-head">
+            <div class="portrait">
+              <a href="#" id="full-avatar-link" data-user=""><img id="full-avatar" alt=""></a>
+            </div>
+            <h2><a href="#" id="full-user" data-user=""></a> &raquo; <span id="full-section"></span></h2>
           </div>
           <div class="box-content">
             <div class="media-grid"><ul id="full-grid"></ul></div>
@@ -816,7 +814,7 @@
               <img loading="lazy" decoding="async" class="lazy image" width="144" height="108" src="${src}" style="display: block;" onerror="this.onerror=null;this.src='${esc(item.image || DEFAULT_PROJECT)}'">
             </a>
             <span class="title"><a href="${url}" target="_blank" rel="noopener">${esc(item.title)}</a></span>
-            <span class="owner">${name || showAuthor === 'author' ? `<a class="pname" href="${name ? profileUrl(name) : '#'}" data-user="${esc(name)}">${esc(name || '…')}</a>` : ''}</span>`;
+            <span class="owner">${name || showAuthor === 'author' ? `by <a class="pname" href="${name ? profileUrl(name) : '#'}" data-user="${esc(name)}">${esc(name || '…')}</a>` : ''}</span>`;
           if (showAuthor === 'author' && !name) fillMaker(li.querySelector('.pname'), item);
         }
         return li;
@@ -1835,6 +1833,9 @@
         const userLink = $('full-user');
         userLink.textContent = myUser;
         userLink.dataset.user = myUser;
+        userLink.href = profileUrl(myUser);
+        $('full-avatar-link').dataset.user = myUser;
+        $('full-avatar-link').href = profileUrl(myUser);
 
         const refreshHead = (hasNext, totalOverride) => {
           const c = totalOverride != null ? totalOverride : getCount(key);
@@ -1942,7 +1943,6 @@
         const userLink = e.target.closest('[data-user]');
         if (userLink && userLink.dataset.user) { e.preventDefault(); loadProfile(userLink.dataset.user); window.scrollTo(0, 0); }
       });
-      $('full-back').addEventListener('click', () => hideFull('push'));
 
       document.querySelector('#topnav .join-scratch').addEventListener('click', () => {
         window.location.href = 'https://scratch.mit.edu/join';
