@@ -829,8 +829,17 @@
           ul.appendChild(li);
           return;
         }
+        // Rebuild scratch.mit.edu's exact list structure: its template leaves an empty <li> and
+        // whitespace before every tile, and those inline gaps set the spacing between grid columns.
         const frag = document.createDocumentFragment();
-        items.forEach(it => frag.appendChild(createFullItem(kind, it, showAuthor)));
+        items.forEach(it => {
+          frag.appendChild(document.createTextNode('\n       '));
+          const spacer = document.createElement('li');
+          spacer.appendChild(document.createTextNode('\n'));
+          frag.appendChild(spacer);
+          frag.appendChild(createFullItem(kind, it, showAuthor));
+          frag.appendChild(document.createTextNode('\n'));
+        });
         ul.appendChild(frag);
       }
 
