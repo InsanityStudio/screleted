@@ -40,10 +40,14 @@
       } catch (err) {}
     })();
   </script>
-  <link rel="stylesheet" href="https://cdn.scratch.mit.edu/scratchr2/static/__3e6a9ef6e3997fdf1c29222cb791be31__/css/main.css">
-  <link rel="stylesheet" href="https://cdn.scratch.mit.edu/scratchr2/static/__3e6a9ef6e3997fdf1c29222cb791be31__/css/handheld.css" media="handheld, only screen and (max-device-width:480px)">
-  <link rel="stylesheet" href="https://cdn.scratch.mit.edu/scratchr2/static/__3e6a9ef6e3997fdf1c29222cb791be31__/css/pages/profile.css">
+  <!-- Scratch's CDN now serves its current (purple) stylesheets for every build hash, so the 2016 files
+       come from the Wayback Machine copy that the reference page itself used. -->
+  <link rel="stylesheet" href="https://web.archive.org/web/20160323040632cs_/https://cdn.scratch.mit.edu/scratchr2/static/__3e6a9ef6e3997fdf1c29222cb791be31__/css/main.css">
+  <link rel="stylesheet" href="https://web.archive.org/web/20160323040632cs_/https://cdn.scratch.mit.edu/scratchr2/static/__3e6a9ef6e3997fdf1c29222cb791be31__/css/handheld.css" media="handheld, only screen and (max-device-width:480px)">
+  <link rel="stylesheet" href="https://web.archive.org/web/20160323040632cs_/https://cdn.scratch.mit.edu/scratchr2/static/__3e6a9ef6e3997fdf1c29222cb791be31__/css/pages/profile.css">
   <style>
+    /* Header bar colour (Scratch 2.0 blue) */
+    html body #pagewrapper #topnav { background-color: #0F8BC0 !important; }
     /* All content links share the @mention blue (header, tabs, status and buttons keep their own colours) */
     #content a:not(.ok):not(.button):not(.studio-tab):not(.pname):not(.studio-project-username),
     #content a:not(.ok):not(.button):not(.studio-tab):not(.pname):not(.studio-project-username):link,
