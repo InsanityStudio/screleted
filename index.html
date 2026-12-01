@@ -37,6 +37,7 @@
         });
         go('/__featured/' + e);
         go('/__exists/' + e);
+        go('/__following/' + e + '?page=1');
       } catch (err) {}
     })();
   </script>
@@ -415,7 +416,7 @@
       // 'https://scratch-proxy.YOURNAME.workers.dev'
       const WORKER_URL = 'https://scratch-proxy.a225tunc.workers.dev';
 
-      const PREVIEW_LIMITS = { projects: 5, favorites: 5, studios: 4, following: 9, followers: 9 };
+      const PREVIEW_LIMITS = { projects: 5, favorites: 5, studios: 4, studios_following: 4, following: 9, followers: 9 };
       const previewLimit = key => PREVIEW_LIMITS[key];  // items on the profile page
       // "View all" pages show 60 items, like scratch.mit.edu. The API returns at most 40 per
       // request, so each page is fetched in two requests.
@@ -430,6 +431,8 @@
         projects:  { fullTitle: 'Shared Projects', title: 'Shared Projects',  path: 'projects',       kind: 'project', empty: n => `${n} hasn't shared any projects` },
         favorites: { fullTitle: 'Favorites', title: 'Favorite Projects', path: 'favorites',     kind: 'project', empty: n => `${n} hasn't favorited any projects` },
         studios:   { fullTitle: 'Studios I Curate', title: 'Curated Studios',  path: 'studios/curate', kind: 'studio',  empty: n => `${n} isn't curating any studios yet` },
+        // Not in the API: read from Scratch's old list page by the Worker (see fetchFollowedStudios).
+        studios_following: { fullTitle: 'Studios I Follow', title: 'Studios I Follow', path: null, kind: 'studio', empty: n => `${n} isn't following any studios yet` },
         following: { fullTitle: 'Following', title: 'Following',        path: 'following',      kind: 'user',    empty: n => `${n} isn't following anyone yet` },
         followers: { fullTitle: 'Followers', title: 'Followers',        path: 'followers',      kind: 'user',    empty: n => `${n} doesn't have any followers yet` },
       };
@@ -955,7 +958,7 @@
           box.className = 'box slider-carousel-container prevent-select';
           box.style.marginTop = '20px';
           box.id = 'section-' + key;
-          if (key === 'studios') box.style.display = 'none';   // only shown when the user has studios
+          if (key === 'studios' || key === 'studios_following') box.style.display = 'none';   // only shown when the user has studios
           box.innerHTML = `
             <div class="box-head">
               <h4>${esc(SECTIONS[key].title)}<span class="count"></span></h4>
@@ -972,6 +975,18 @@
       async function loadSectionPreview(username, key, token) {
         const box = $('section-' + key);
         const ul = box.querySelector('.grid');
+        if (key === 'studios_following') {
+          try {
+            const res = await fetchFollowedStudios(username, 1);
+            if (token !== loadToken) return null;
+            if (!res.studios.length) return res.studios;   // stays hidden
+            fillGrid(ul, 'studio', res.studios.slice(0, previewLimit(key)), SECTIONS[key].empty(username), false);
+            box.querySelector('[data-view-all]').style.display = '';
+            if (res.total != null) setSectionCount(key, res.total);
+            box.style.display = '';
+            return res.studios;
+          } catch (err) { return null; }   // stays hidden
+        }
         try {
           const { data } = await fetchScratchAPI(sectionEndpoint(username, key, previewLimit(key), 0));
           if (token !== loadToken) return null;
@@ -1024,6 +1039,32 @@
           if (!fd || !fd.id) return null;
           return { label: j.featured_project_label_name || '', data: fd };
         } catch (e) { return null; }
+      }
+
+      // ---------- Studios the user follows (Worker: /__following/NAME?page=N) ----------
+      // One page of Scratch's old "Studios I Follow" list: { total, page, pages, hasNext, studios: [{ id, title }] }.
+      const followedCache = new Map();
+      function fetchFollowedStudios(username, page) {
+        const ep = '/__following/' + encodeURIComponent(username) + '?page=' + page;
+        const key = ep.toLowerCase();
+        const hit = followedCache.get(key);
+        if (hit && Date.now() - hit.t < 300000) return hit.p;
+        const p = (async () => {
+          if (!WORKER_URL) throw new Error('needs the Worker');
+          const early = takeEarly(key);
+          const r = early ? await withTimeout(early) : await fetchWithTimeout(WORKER_URL + ep);
+          if (r.status === 404) throw notFoundError();
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const j = await r.json();
+          const studios = (Array.isArray(j.studios) ? j.studios : []).map(s => ({
+            id: s.id, title: s.title || ('Studio ' + s.id),
+            image: `https://cdn2.scratch.mit.edu/get_image/gallery/${s.id}_170x100.png`,
+          }));
+          return { total: typeof j.total === 'number' ? j.total : null, pages: j.pages || page, hasNext: !!j.hasNext, studios };
+        })();
+        followedCache.set(key, { t: Date.now(), p });
+        p.catch(() => { if (followedCache.get(key) && followedCache.get(key).p === p) followedCache.delete(key); });
+        return p;
       }
 
       // Is this project in the user's /projects list? (pages through at most 200 projects)
@@ -1170,8 +1211,9 @@
         setUrl(username, section, urlMode, page);
         const token = ++loadToken;
         // Warm the cache: these only need the name, so they run alongside /users/NAME.
-        Object.keys(SECTIONS).forEach(k =>
+        Object.keys(SECTIONS).filter(k => SECTIONS[k].path).forEach(k =>
           fetchScratchAPI(sectionEndpoint(username, k, previewLimit(k), 0)).catch(() => {}));
+        fetchFollowedStudios(username, 1).catch(() => {});
         foundProjects = [];
         useFound = false;
         featuredExtra = null;
@@ -1851,6 +1893,27 @@
         ul.innerHTML = '<li class="msg">Loading…</li>';
         refreshHead(false);
         window.scrollTo(0, 0);
+
+        // Studios I Follow: pages come straight from Scratch's own list pages.
+        if (key === 'studios_following') {
+          let res;
+          try { res = await fetchFollowedStudios(myUser, page); }
+          catch (err) {
+            if (stale()) return;
+            ul.innerHTML = '';
+            const li = document.createElement('li');
+            li.className = 'msg';
+            li.textContent = errorText(err);
+            ul.appendChild(li);
+            return;
+          }
+          if (stale()) return;
+          if (page > 1 && !res.studios.length) { showFull(key, 1, 'replace'); return; }   // stale ?page=N
+          fillFull(ul, 'studio', res.studios, sec.empty(myUser), false);
+          $('full-section').textContent = sec.fullTitle + (res.total != null ? ` (${res.total})` : '');
+          renderPaging(page, res.pages, res.hasNext);
+          return;
+        }
 
         let items;
         let totalOverride = null;
