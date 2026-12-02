@@ -895,7 +895,7 @@
       // ---------- Counts in the section headers: "Followers (205)" ----------
       // The API has no count endpoint: a short preview already tells the exact total,
       // otherwise it is found with a few limit=1 probes (see countItems), one section at a time.
-      const COUNTED = ['projects', 'favorites', 'following', 'followers'];
+      const COUNTED = ['projects', 'favorites', 'studios', 'following', 'followers'];
       let countChain = Promise.resolve();
 
       const countCache = new Map();
