@@ -430,9 +430,9 @@
       const SECTIONS = {
         projects:  { fullTitle: 'Shared Projects', title: 'Shared Projects',  path: 'projects',       kind: 'project', empty: n => `${n} hasn't shared any projects` },
         favorites: { fullTitle: 'Favorites', title: 'Favorite Projects', path: 'favorites',     kind: 'project', empty: n => `${n} hasn't favorited any projects` },
-        studios:   { fullTitle: 'Studios I Curate', title: 'Curated Studios',  path: 'studios/curate', kind: 'studio',  empty: n => `${n} isn't curating any studios yet` },
         // Not in the API: read from Scratch's old list page by the Worker (see fetchFollowedStudios).
-        studios_following: { fullTitle: 'Studios I Follow', title: 'Studios I Follow', path: null, kind: 'studio', empty: n => `${n} isn't following any studios yet` },
+        studios_following: { fullTitle: 'Studios I Follow', title: "Studios I'm Following", path: null, kind: 'studio', empty: n => `${n} isn't following any studios yet` },
+        studios:   { fullTitle: 'Studios I Curate', title: 'Studios I Curate',  path: 'studios/curate', kind: 'studio',  empty: n => `${n} isn't curating any studios yet` },
         following: { fullTitle: 'Following', title: 'Following',        path: 'following',      kind: 'user',    empty: n => `${n} isn't following anyone yet` },
         followers: { fullTitle: 'Followers', title: 'Followers',        path: 'followers',      kind: 'user',    empty: n => `${n} doesn't have any followers yet` },
       };
