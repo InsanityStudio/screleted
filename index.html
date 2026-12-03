@@ -929,22 +929,55 @@
         el.textContent = ' (' + n + ')';
       }
 
+      // Sections whose API order is reversed on the profile page (oldest/newest swap).
+      const REVERSED_PREVIEW = new Set(['studios', 'following', 'followers']);
+
+      async function fillReversedPreview(username, key, total, fallbackItems, token) {
+        const box = $('section-' + key);
+        if (!box) return;
+        const ul = box.querySelector('.grid');
+        const limit = previewLimit(key);
+        let tail = fallbackItems.slice().reverse();
+        if (total > limit) {
+          try {
+            const { data } = await fetchScratchAPI(sectionEndpoint(username, key, limit, total - limit));
+            if (token !== loadToken) return;
+            if (Array.isArray(data) && data.length) tail = data.slice().reverse();
+          } catch (e) { /* fall back to reversed first page */ }
+        }
+        if (token !== loadToken) return;
+        fillGrid(ul, SECTIONS[key].kind, tail, SECTIONS[key].empty(username), false);
+      }
+
       function scheduleCount(username, key, items, token) {
         if (!COUNTED.includes(key)) return;
         const ck = countKey(username, key);
+        const rev = REVERSED_PREVIEW.has(key);
         if (items.length < previewLimit(key)) {
           countCache.set(ck, items.length);
           setSectionCount(key, items.length);
           return;
         }
-        if (countCache.has(ck)) { setSectionCount(key, countCache.get(ck)); return; }
+        if (countCache.has(ck)) {
+          const n = countCache.get(ck);
+          setSectionCount(key, n);
+          if (rev) fillReversedPreview(username, key, n, items, token);
+          return;
+        }
         (async () => {
           if (token !== loadToken) return;
           try {
             const n = await countItems(username, key);
             countCache.set(ck, n);
-            if (token === loadToken) setSectionCount(key, n);
-          } catch (e) { /* leave the count out */ }
+            if (token !== loadToken) return;
+            setSectionCount(key, n);
+            if (rev) await fillReversedPreview(username, key, n, items, token);
+          } catch (e) {
+            if (rev && token === loadToken) {
+              const box = $('section-' + key);
+              if (box) fillGrid(box.querySelector('.grid'), SECTIONS[key].kind, items.slice().reverse(), SECTIONS[key].empty(username), false);
+            }
+          }
         })();
       }
 
@@ -992,7 +1025,11 @@
           const items = Array.isArray(data) ? data : [];
           if (key === 'projects') apiProjectsPreview = items;
           const shown = key === 'projects' ? mergedProjects() : items;
-          fillGrid(ul, SECTIONS[key].kind, shown.slice(0, previewLimit(key)), SECTIONS[key].empty(username), key === 'favorites' ? 'author' : key === 'projects' ? 'owner' : false);
+          const waitForReversed = REVERSED_PREVIEW.has(key) && items.length >= previewLimit(key);
+          if (!waitForReversed) {
+            const displayItems = REVERSED_PREVIEW.has(key) ? shown.slice().reverse() : shown;
+            fillGrid(ul, SECTIONS[key].kind, displayItems.slice(0, previewLimit(key)), SECTIONS[key].empty(username), key === 'favorites' ? 'author' : key === 'projects' ? 'owner' : false);
+          }
           box.querySelector('[data-view-all]').style.display = shown.length ? '' : 'none';
           if (key === 'studios' && items.length) box.style.display = '';
           scheduleCount(username, key, items, token);
@@ -1928,6 +1965,29 @@
           if (page > lastPage) { showFull(key, lastPage, 'replace'); return; }   // stale ?page=N
           items = list.slice((page - 1) * size, page * size);
           totalOverride = list.length;
+        } else if (key === 'studios') {
+          try {
+            let total = getCount(key);
+            if (total == null) {
+              total = await countItems(myUser, key);
+              countCache.set(countKey(myUser, key), total);
+              if (stale()) return;
+            }
+            const lastPage = Math.max(1, Math.ceil(total / size));
+            if (page > lastPage) { showFull(key, lastPage, 'replace'); return; }
+            const end = total - (page - 1) * size;
+            const start = Math.max(0, end - size);
+            items = end > start ? (await fetchRange(myUser, key, start, end - start)).reverse() : [];
+            totalOverride = total;
+          } catch (err) {
+            if (stale()) return;
+            ul.innerHTML = '';
+            const li = document.createElement('li');
+            li.className = 'msg';
+            li.textContent = errorText(err);
+            ul.appendChild(li);
+            return;
+          }
         } else {
           try {
             items = await fetchRange(myUser, key, (page - 1) * size, size);
@@ -1946,7 +2006,7 @@
         const apiLen = items.length;
         fillFull(ul, sec.kind, items, page > 1 ? 'No more results.' : sec.empty(myUser), key === 'favorites' ? 'author' : key === 'projects' ? 'owner' : false);
 
-        if (key === 'projects') {
+        if (key === 'projects' || key === 'studios') {
           refreshHead(page * size < totalOverride, totalOverride);
           return;
         }
